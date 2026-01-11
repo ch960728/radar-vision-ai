@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>실시간 레이더 스캔 & AI 분석 시스템</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: #fff;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+        }
+
+        .panel {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        .video-panel {
+            grid-row: 1 / 3;
+        }
+
+        .video-container {
+            position: relative;
+            width: 100%;
+            background: #000;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .video-container img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .status-panel h2,
+        .objects-panel h2 {
+            margin-bottom: 15px;
+            font-size: 1.5em;
+            border-bottom: 2px solid rgba(255, 255, 255, 0.3);
+            padding-bottom: 10px;
+        }
+
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px;
+            margin: 8px 0;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            transition: background 0.3s;
+        }
+
+        .status-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .status-label {
+            font-weight: 600;
+            color: #a0d8ef;
+        }
+
+        .status-value {
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+
+        .detected-yes {
+            color: #ff6b6b;
+            animation: pulse 1s infinite;
+        }
+
+        .detected-no {
+            color: #51cf66;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        .radar-visualization {
+            margin-top: 20px;
+            position: relative;
+            width: 100%;
+            height: 300px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .radar-canvas {
+            width: 100%;
+            height: 100%;
+        }
+
+        .objects-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .detection-history-panel {
+            margin-top: 20px;
+        }
+
+        .detection-history {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .detection-item {
+            display: flex;
+            gap: 15px;
+            padding: 12px;
+            margin: 8px 0;
+            background: rgba(255, 255, 255, 0.05);
+            border-left: 4px solid #2196f3;
+            border-radius: 5px;
+            transition: background 0.3s;
+        }
+
+        .detection-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .detection-thumbnail {
+            flex-shrink: 0;
+            width: 150px;
+            height: 100px;
+            border-radius: 5px;
+            object-fit: cover;
+            background: rgba(0, 0, 0, 0.3);
+        }
+
+        .detection-content {
+            flex: 1;
+        }
+
+        .detection-time {
+            font-size: 0.9em;
+            color: #a0d8ef;
+            margin-bottom: 5px;
+        }
+
+        .detection-info {
+            display: flex;
+            gap: 15px;
+            font-size: 0.85em;
+            color: rgba(255, 255, 255, 0.7);
+            margin-bottom: 8px;
+        }
+
+        .detection-objects {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .detection-tag {
+            padding: 4px 12px;
+            background: rgba(76, 175, 80, 0.3);
+            border-radius: 12px;
+            font-size: 0.85em;
+            color: #81c784;
+        }
+
+        .object-item {
+            padding: 10px;
+            margin: 8px 0;
+            background: rgba(76, 175, 80, 0.2);
+            border-left: 4px solid #4caf50;
+            border-radius: 5px;
+        }
+
+        .object-class {
+            font-weight: bold;
+            font-size: 1.1em;
+            color: #81c784;
+        }
+
+        .object-confidence {
+            color: #a5d6a7;
+            font-size: 0.9em;
+        }
+
+        .no-objects {
+            text-align: center;
+            padding: 30px;
+            color: rgba(255, 255, 255, 0.5);
+            font-style: italic;
+        }
+
+        .processing-indicator {
+            display: inline-block;
+            margin-left: 10px;
+            color: #ffd93d;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .spinner {
+            display: inline-block;
+            animation: spin 1s linear infinite;
+        }
+
+        @media (max-width: 1024px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+
+            .video-panel {
+                grid-row: auto;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>실시간 레이더 스캔 & AI 분석 시스템</h1>
+
+        <div class="dashboard">
+            <!-- 비디오 피드 패널 -->
+            <div class="panel video-panel">
+                <h2>실시간 영상 피드</h2>
+                <div class="video-container">
+                    <img src="/video" alt="Video Feed">
+                </div>
+            </div>
+
+            <!-- 상태 정보 패널 -->
+            <div class="panel status-panel">
+                <h2>레이더 상태</h2>
+                <div class="status-item">
+                    <span class="status-label">서보 각도</span>
+                    <span class="status-value" id="angle">0°</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">측정 거리</span>
+                    <span class="status-value" id="distance">0.0 cm</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">물체 감지</span>
+                    <span class="status-value" id="detected">NO</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">YOLO 분석</span>
+                    <span class="status-value" id="yolo-status">대기 중</span>
+                </div>
+
+                <!-- 레이더 시각화 -->
+                <div class="radar-visualization">
+                    <canvas id="radarCanvas" class="radar-canvas"></canvas>
+                </div>
+            </div>
+
+            <!-- 탐지 객체 패널 -->
+            <div class="panel objects-panel">
+                <h2>현재 탐지된 객체</h2>
+                <div class="objects-list" id="objects-list">
+                    <div class="no-objects">아직 탐지된 객체가 없습니다</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 탐지 기록 패널 (전체 너비) -->
+        <div class="panel detection-history-panel">
+            <h2>탐지 기록</h2>
+            <div class="detection-history" id="detection-history">
+                <div class="no-objects">아직 탐지 기록이 없습니다</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 상태 업데이트 함수
+        async function updateStatus() {
+            try {
+                const response = await fetch('/status');
+                const data = await response.json();
+
+                // 각도 업데이트
+                document.getElementById('angle').textContent = data.angle + '°';
+
+                // 거리 업데이트
+                document.getElementById('distance').textContent = data.distance.toFixed(1) + ' cm';
+
+                // 감지 상태 업데이트
+                const detectedElem = document.getElementById('detected');
+                if (data.detected === 1) {
+                    detectedElem.textContent = 'YES';
+                    detectedElem.className = 'status-value detected-yes';
+                } else {
+                    detectedElem.textContent = 'NO';
+                    detectedElem.className = 'status-value detected-no';
+                }
+
+                // YOLO 분석 상태
+                const yoloStatus = document.getElementById('yolo-status');
+                if (data.yolo_processing) {
+                    yoloStatus.innerHTML = '분석 중 <span class="spinner">⚙</span>';
+                } else {
+                    yoloStatus.textContent = '대기 중';
+                }
+
+                // 탐지된 객체 리스트 업데이트
+                const objectsList = document.getElementById('objects-list');
+                if (data.last_objects && data.last_objects.length > 0) {
+                    objectsList.innerHTML = data.last_objects.map(obj => `
+                        <div class="object-item">
+                            <div class="object-class">${obj.class}</div>
+                            <div class="object-confidence">신뢰도: ${(obj.confidence * 100).toFixed(1)}%</div>
+                        </div>
+                    `).join('');
+                } else {
+                    objectsList.innerHTML = '<div class="no-objects">아직 탐지된 객체가 없습니다</div>';
+                }
+
+                // 레이더 시각화 업데이트
+                drawRadar(data.angle, data.distance, data.detected);
+
+            } catch (error) {
+                console.error('Status update error:', error);
+            }
+        }
+
+        // 레이더 시각화 그리기 (180도 반원형)
+        function drawRadar(angle, distance, detected) {
+            const canvas = document.getElementById('radarCanvas');
+            const ctx = canvas.getContext('2d');
+
+            // 캔버스 크기 조정
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+
+            // 반원의 중심점 (캔버스 하단 중앙)
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height - 40; // 하단 여백 부여
+            const maxRadius = Math.min(canvas.width / 2, canvas.height) - 40;
+
+            // 배경 클리어
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // --- 반원 배경 가이드라인 ---
+            ctx.strokeStyle = 'rgba(0, 255, 0, 0.3)'; // 초록색 레이더 느낌
+            ctx.lineWidth = 1;
+
+            // 거리 반원 (3개)
+            for (let i = 1; i <= 3; i++) {
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, (maxRadius / 3) * i, Math.PI, 2 * Math.PI);
+                ctx.stroke();
+            }
+
+            // 각도 방사형 선 (-90, -45, 0, 45, 90도)
+            for (let deg = -90; deg <= 90; deg += 45) {
+                const rad = (deg - 90) * Math.PI / 180;
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.lineTo(
+                    centerX + Math.cos(rad) * maxRadius,
+                    centerY + Math.sin(rad) * maxRadius
+                );
+                ctx.stroke();
+            }
+
+            // 각도 레이블 표시
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+            ctx.font = '14px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('-90°', centerX - maxRadius - 20, centerY + 5); // 왼쪽 끝
+            ctx.fillText('0°', centerX, centerY - maxRadius - 15);        // 정면
+            ctx.fillText('90°', centerX + maxRadius + 20, centerY + 5);  // 오른쪽 끝
+
+            // --- 현재 스캔 라인 ---
+            // 아두이노에서 오는 angle(-90 ~ 90)을 좌표계로 변환
+            // -90도는 180도(Math.PI), 0도는 270도(1.5*Math.PI), 90도는 360도(2*Math.PI)
+            const scanRad = (angle - 90) * Math.PI / 180;
+
+            ctx.beginPath();
+            ctx.lineWidth = 3;
+            // 감지 여부에 따라 색상 변경 (감지 시 빨간색, 평소 초록색 그라데이션)
+            const gradient = ctx.createLinearGradient(centerX, centerY,
+                centerX + Math.cos(scanRad) * maxRadius,
+                centerY + Math.sin(scanRad) * maxRadius);
+
+            if (detected === 1) {
+                ctx.strokeStyle = '#ff6b6b';
+            } else {
+                ctx.strokeStyle = 'rgba(0, 255, 0, 0.8)';
+            }
+
+            ctx.moveTo(centerX, centerY);
+            ctx.lineTo(
+                centerX + Math.cos(scanRad) * maxRadius,
+                centerY + Math.sin(scanRad) * maxRadius
+            );
+            ctx.stroke();
+
+            // --- 물체 탐지 포인트 ---
+            if (detected === 1 && distance > 0 && distance <= 100) {
+                const distRatio = distance / 100; // 100cm 기준 (필요시 수정)
+                const objX = centerX + Math.cos(scanRad) * maxRadius * distRatio;
+                const objY = centerY + Math.sin(scanRad) * maxRadius * distRatio;
+
+                // 탐지된 위치에 강조 효과
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = "red";
+                ctx.fillStyle = '#ff6b6b';
+                ctx.beginPath();
+                ctx.arc(objX, objY, 8, 0, 2 * Math.PI);
+                ctx.fill();
+                ctx.shadowBlur = 0; // 그림자 초기화
+
+                // 거리 텍스트 표시
+                ctx.fillStyle = '#fff';
+                ctx.font = 'bold 12px Arial';
+                ctx.fillText(distance.toFixed(1) + 'cm', objX, objY - 15);
+            }
+        }
+
+        // 탐지 기록 업데이트 함수
+        async function updateDetectionHistory() {
+            try {
+                const response = await fetch('/detections');
+                const data = await response.json();
+
+                const historyContainer = document.getElementById('detection-history');
+
+                if (data.detections && data.detections.length > 0) {
+                    historyContainer.innerHTML = data.detections.map(detection => `
+                        <div class="detection-item">
+                            ${detection.image_path ? `
+                                <img src="/${detection.image_path}" class="detection-thumbnail" alt="Detection" />
+                            ` : ''}
+                            <div class="detection-content">
+                                <div class="detection-time">${detection.timestamp}</div>
+                                <div class="detection-info">
+                                    <span>각도: ${detection.angle}°</span>
+                                    <span>거리: ${detection.distance.toFixed(1)}cm</span>
+                                </div>
+                                <div class="detection-objects">
+                                    ${detection.objects.map(obj => `
+                                        <span class="detection-tag">${obj.class} (${(obj.confidence * 100).toFixed(1)}%)</span>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        </div>
+                    `).join('');
+                } else {
+                    historyContainer.innerHTML = '<div class="no-objects">아직 탐지 기록이 없습니다</div>';
+                }
+
+            } catch (error) {
+                console.error('Detection history update error:', error);
+            }
+        }
+
+        // 500ms마다 상태 업데이트
+        setInterval(updateStatus, 500);
+
+        // 2초마다 탐지 기록 업데이트
+        setInterval(updateDetectionHistory, 2000);
+
+        // 초기 업데이트
+        updateStatus();
+        updateDetectionHistory();
+    </script>
+</body>
+
+</html>

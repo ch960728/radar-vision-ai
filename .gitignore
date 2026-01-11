@@ -1,0 +1,28 @@
+# Python
+*.pyc
+__pycache__/
+*.so
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+*.pyo
+*.pyd
+
+# Detection images (너무 많아질 수 있음)
+images/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
